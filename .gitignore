@@ -17,3 +17,6 @@ my_data.db
 # 강사가 준 원본 CSV와 «다음달» 폴더는 앱이 쓰지 않는다 (앱은 data/*.parquet 를 읽는다)
 data/*.csv
 다음달/
+
+.vercel
+.env*
