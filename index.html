@@ -27,6 +27,7 @@
     <button role="tab" data-tab="dashboard" aria-selected="true">대시보드</button>
     <button role="tab" data-tab="cards" aria-selected="false">지표 카드</button>
     <button role="tab" data-tab="lineage" aria-selected="false">계보</button>
+    <button role="tab" data-tab="erd" aria-selected="false">ERD</button>
   </nav>
 
   <section id="tab-dashboard" class="panel">
@@ -40,6 +41,10 @@
   <section id="tab-lineage" class="panel" hidden>
     <p class="small muted">왼쪽은 데이터 테이블, 가운데는 테이블에서 직접 계산하는 지표, 오른쪽은 다른 지표를 가져다 쓰는 지표입니다. 선은 «이 숫자는 저기서 온다»를 뜻합니다. 칸에 마우스를 올리면(키보드는 Tab) 그 칸과 이어진 선만 진하게 보입니다. 보라색 점선은 «파생 지표»를 그 원본 지표와 잇습니다(원본 → 파생, 화살촉이 파생 지표).</p>
     <div id="lineage"></div>
+  </section>
+
+  <section id="tab-erd" class="panel" hidden>
+    <div id="erd"><p class="muted">불러오는 중…</p></div>
   </section>
 
   <footer class="fineprint">

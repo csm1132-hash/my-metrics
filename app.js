@@ -574,11 +574,38 @@ function showAt(svg, i, ev) {
   placeTip(ev ? ev.clientX : b.left + b.width / 2, ev ? ev.clientY : b.top);
 }
 
-const TABS = ["dashboard", "cards", "lineage"];
+// ── ERD ─────────────────────────────────────────
+// erd.html 이 원본이다. 거기서 Mermaid 그림 글자와 그 아래 설명(한 행의 뜻 · 선을 확인한 방법)을 가져와 이 탭에 보여 준다.
+// Mermaid 는 이 탭을 처음 열 때만 jsdelivr 에서 받는다.
+async function renderErd() {
+  if (S.erdDone) return;
+  S.erdDone = true;
+  const box = $("#erd");
+  box.innerHTML = `<p class="muted">ERD 를 그리는 중…</p>`;
+  try {
+    const doc = new DOMParser().parseFromString(await (await fetch("erd.html", { cache: "no-store" })).text(), "text/html");
+    const code = doc.querySelector("pre.mermaid")?.textContent;
+    const diagram = doc.querySelector(".diagram");
+    if (!code || !diagram) throw new Error("erd.html 에서 그림을 찾지 못했습니다");
+    const intro = doc.querySelector("body > p.note")?.outerHTML || "";
+    let rest = "";
+    for (let e = diagram.nextElementSibling; e && e.tagName !== "SCRIPT"; e = e.nextElementSibling) rest += e.outerHTML;
+    const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs");
+    mermaid.initialize({ startOnLoad: false });
+    const { svg } = await mermaid.render("erd-svg", code);
+    box.innerHTML = `${intro}<div class="scroll erd-diagram">${svg}</div>${rest}<p class="small muted">원본 파일: <a href="erd.html">erd.html</a> · 쉬운 설명: <a href="erd_guide.html">erd_guide.html</a></p>`;
+  } catch (err) {
+    S.erdDone = false;
+    box.innerHTML = `<div class="alert"><b>ERD 를 그리지 못했습니다</b><br>${esc(err.message)} — 인터넷 연결을 확인하거나 <a href="erd.html">erd.html</a> 을 직접 여세요.</div>`;
+  }
+}
+
+const TABS = ["dashboard", "cards", "lineage", "erd"];
 function selectTab(name) {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", String(x.dataset.tab === name)));
   for (const t of TABS) $(`#tab-${t}`).hidden = t !== name;
   if (name !== "dashboard") { hideTip(S.activeSvg); S.activeSvg = null; }
+  if (name === "erd") renderErd();
 }
 
 // ── 시작 ─────────────────────────────────────────────
