@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반도체 생산·품질 ERD</title>
+<style>
+  body { font-family: "Malgun Gothic", system-ui, sans-serif; max-width: 1040px; margin: 24px auto; padding: 0 16px; color: #1f2937; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; margin-top: 28px; }
+  .diagram { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; font-size: 14px; vertical-align: top; }
+  th { background: #f3f4f6; }
+  .note { font-size: 13px; color: #4b5563; }
+</style>
+</head>
+<body>
+<h1>반도체 생산·품질 ERD</h1>
+<p class="note">선은 컬럼 이름이 같아서가 아니라, parquet 를 조회해 값이 실제로 이어지는 것만 그었습니다. 컬럼은 키와 지표 계산에 쓰는 것만 넣었습니다.</p>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+    lots ||--|{ process_runs : "lot_id"
+    lots ||--o{ test_results : "lot_id"
+    equipment ||--|{ process_runs : "equip_id"
+    equipment ||--|{ equipment_daily : "equip_id"
+    equipment ||--|{ maintenance_logs : "equip_id"
+
+    equipment {
+        VARCHAR equip_id PK
+        VARCHAR equip_type "공정 이름"
+    }
+    lots {
+        VARCHAR lot_id PK
+        VARCHAR product
+        DATE start_date "투입일"
+        BIGINT qty_in "투입 수량"
+    }
+    process_runs {
+        VARCHAR run_id PK
+        VARCHAR lot_id FK
+        VARCHAR equip_id FK
+        VARCHAR step
+        DATE run_date
+    }
+    test_results {
+        VARCHAR test_id PK
+        VARCHAR lot_id FK
+        VARCHAR test_item
+        BIGINT attempt "1=첫 시험 2=재시험"
+        DATE test_date
+        VARCHAR result "pass/fail"
+        BIGINT defect_qty
+    }
+    equipment_daily {
+        VARCHAR equip_id PK, FK
+        DATE sensor_date PK
+        DOUBLE vibration
+        DOUBLE avg_temp
+        DOUBLE power_kwh
+    }
+    maintenance_logs {
+        VARCHAR log_id PK
+        VARCHAR equip_id FK
+        DATE log_date
+        VARCHAR log_type
+        DOUBLE downtime_h
+    }
+</pre>
+</div>
+
+<h2>테이블마다 한 행이 뜻하는 것</h2>
+<table>
+  <tr><th>테이블</th><th>한 행 =</th><th>행 수</th></tr>
+  <tr><td>equipment</td><td>설비 1대</td><td>60</td></tr>
+  <tr><td>lots</td><td>생산 로트 1개</td><td>2,882</td></tr>
+  <tr><td>process_runs</td><td>로트가 공정 1단계를 거친 이력 1건</td><td>11,504</td></tr>
+  <tr><td>test_results</td><td>로트의 시험 항목 1개의 시도 1회 (재시험이면 행이 하나 더)</td><td>11,840</td></tr>
+  <tr><td>equipment_daily</td><td>설비 1대의 하루 센서 평균 (평일만)</td><td>22,200</td></tr>
+  <tr><td>maintenance_logs</td><td>정비 이력 1건</td><td>378</td></tr>
+</table>
+
+<h2>선마다 어떻게 확인했나</h2>
+<table>
+  <tr><th>선</th><th>확인 방법과 결과</th></tr>
+  <tr><td>lots — process_runs (lot_id)</td><td>process_runs 의 lot_id 11,504행 전부가 lots 에 있음(없는 값 0). lots 2,882개 전부가 공정 이력을 가짐. 로트당 1~4건(12-29 ~ 12-31 투입분은 잘려 4건 미만).</td></tr>
+  <tr><td>lots — test_results (lot_id)</td><td>test_results 의 lot_id 11,840행 전부가 lots 에 있음(없는 값 0). 시험 기록이 있는 로트는 2,866개이고 16개(투입 12-29 ~ 12-31)는 없음 → 시험 쪽은 «0건 이상». 시험 기록이 있는 로트는 2~6행.</td></tr>
+  <tr><td>equipment — process_runs (equip_id)</td><td>process_runs 의 equip_id 11,504행 전부가 equipment 에 있음(없는 값 0). 설비 60대 전부가 공정 이력에 나옴(설비당 168~223건).</td></tr>
+  <tr><td>equipment — equipment_daily (equip_id)</td><td>equipment_daily 의 equip_id 22,200행 전부가 equipment 에 있음(없는 값 0). 설비 60대 모두 370일씩 있고, (equip_id, sensor_date) 중복 없음.</td></tr>
+  <tr><td>equipment — maintenance_logs (equip_id)</td><td>maintenance_logs 의 equip_id 378행 전부가 equipment 에 있음(없는 값 0). 설비 60대 모두 5~8건씩 있음.</td></tr>
+</table>
+<p class="note">부모 쪽 키는 중복이 없음을 확인했습니다 (equipment.equip_id 60개 = 60행, lots.lot_id 2,882개 = 2,882행).</p>
+
+<h2>선을 긋지 않은 것</h2>
+<ul class="note">
+  <li><b>process_runs ↔ equipment_daily</b>: <code>equip_id + run_date = sensor_date</code> 로 이을 수 있지만 키 관계는 아닙니다. 공정 이력 11,504건 중 8,455건만 그날 센서 행이 있고 3,049건은 없습니다 (공정일이 주말인 2,816건 포함, 센서는 평일만). 설비를 거쳐 잇는 위 선들로 충분해서 직접 선은 긋지 않았습니다.</li>
+  <li><b>lots.qty_in / process_runs.qty_in</b>: 이름이 같지만 키가 아니라 같은 값(투입 수량)입니다. 11,504행 모두 로트의 값과 같았습니다.</li>
+  <li><b>test_results ↔ process_runs</b>: 서로 직접 이어지는 컬럼이 없고 lot_id 로만 이어집니다. 그대로 조인하면 로트당 공정 4행 × 시험 여러 행으로 불어납니다(전체 조인 47,360행).</li>
+</ul>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>

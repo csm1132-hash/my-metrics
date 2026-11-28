@@ -1,0 +1,43 @@
+{
+  "id": "defect_qty_rate",
+  "name": "불량 수량 (투입 대비 비율)",
+  "purpose": "월간 보고서에서 그 달 시험한 로트의 투입 수량 중 첫 시험에서 불량으로 나온 비율을 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "dictionary_definition": "불량 수량 = test_results.defect_qty 의 합",
+  "elements": {
+    "numerator": "첫 시도(attempt = 1) 시험 건의 defect_qty 합 (재시험에서 나온 불량 수량은 더하지 않는다)",
+    "denominator": "그 달에 첫 시도 시험 건이 있는 로트의 투입 수량(lots.qty_in) 합. 로트마다 한 번만 더한다",
+    "period": "월 단위. 기준 날짜는 시험일(test_results.test_date)",
+    "filter": "없음(전체)",
+    "exclusion": "시험 기록이 없는 로트(분모에도 넣지 않는다)",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 분모가 작아도 값을 그대로 표시한다"
+    }
+  },
+  "sql": "SELECT (SELECT SUM(defect_qty) FROM test_results WHERE attempt = 1 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}') AS numerator, (SELECT SUM(l.qty_in) FROM lots l WHERE l.lot_id IN (SELECT lot_id FROM test_results WHERE attempt = 1 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}')) AS denominator",
+  "sources": [
+    "test_results.defect_qty",
+    "test_results.attempt",
+    "test_results.test_date",
+    "test_results.result",
+    "lots.start_date",
+    "lots.qty_in"
+  ],
+  "rejected": [
+    {
+      "name": "재시험에서 나온 불량 수량까지 더한 것",
+      "sql": "SELECT (SELECT SUM(defect_qty) FROM test_results WHERE test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}') AS numerator, (SELECT SUM(l.qty_in) FROM lots l WHERE l.lot_id IN (SELECT lot_id FROM test_results WHERE test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}')) AS denominator",
+      "reason": "같은 로트·항목이 재시험에서 또 fail 하면 불량이 한 번 더 더해져, 처음 걸린 불량 수량이 아니라 재시험이 겹친 값이 된다"
+    },
+    {
+      "name": "개수(분모 없이 합계)만 보고한 것",
+      "sql": "SELECT SUM(defect_qty) AS numerator FROM test_results WHERE attempt = 1 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "달마다 투입한 로트 수가 달라 불량 수량의 많고 적음이 생산량 차이인지 품질 차이인지 알 수 없다"
+    }
+  ],
+  "unanswerable": "같은 개체가 두 시험 항목에서 불량이어도 defect_qty 가 항목별로 더해지는지는 데이터로 알 수 없다 (같은 개체 중복 집계 여부 미확인)",
+  "open_decisions": [],
+  "decision": "정함: 비율 · 첫 시도만 · 기준 날짜=시험일 · 최소 표본 없음"
+}

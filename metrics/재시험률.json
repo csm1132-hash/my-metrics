@@ -1,0 +1,37 @@
+{
+  "id": "retest_rate",
+  "name": "재시험률",
+  "purpose": "월간 보고서에서 첫 시험에서 fail 난 건 중 재시험까지 간 비율을 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "dictionary_definition": "재시험률 = 첫 시도가 fail인 건 중 attempt = 2 행이 있는 비율",
+  "elements": {
+    "numerator": "첫 시도가 fail 인 항목(로트·시험 항목) 중 attempt = 2 행이 있는 항목 수",
+    "denominator": "첫 시도가 fail 인 항목 수 (항목 단위)",
+    "period": "월 단위. 기준 날짜는 첫 시도 시험일(첫 fail 이 난 날)",
+    "filter": "없음(전체)",
+    "exclusion": "없음 — 재시험이 아직 안 돌아온 첫 fail 건(월말 이후 재시험 예정 포함)도 분모에 넣고, 재시험 행이 없으면 재시험을 안 한 것으로 센다",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 분모가 작아도 값을 그대로 표시한다"
+    }
+  },
+  "sql": "SELECT COUNT(r.test_id) AS numerator, COUNT(*) AS denominator FROM test_results f LEFT JOIN test_results r ON r.lot_id = f.lot_id AND r.test_item = f.test_item AND r.attempt = 2 WHERE f.attempt = 1 AND f.result = 'fail' AND f.test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": [
+    "test_results.attempt",
+    "test_results.result",
+    "test_results.test_date",
+    "test_results.lot_id",
+    "test_results.test_item"
+  ],
+  "rejected": [
+    {
+      "name": "로트 단위로 센 것",
+      "sql": "SELECT COUNT(*) FILTER (WHERE rt > 0) AS numerator, COUNT(*) AS denominator FROM (SELECT f.lot_id, COUNT(r.test_id) AS rt FROM test_results f LEFT JOIN test_results r ON r.lot_id = f.lot_id AND r.test_item = f.test_item AND r.attempt = 2 WHERE f.attempt = 1 AND f.result = 'fail' AND f.test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' GROUP BY f.lot_id)",
+      "reason": "한 로트에서 항목 하나만 재시험해도 로트 전체가 재시험한 것으로 잡혀, 빠진 재시험이 가려진다 (12월 75.86% vs 77.78%)"
+    }
+  ],
+  "unanswerable": "재시험을 하지 않은 이유",
+  "open_decisions": [],
+  "decision": "정함: 항목 단위 · 기준 날짜=시험일 · 재시험 예정 건은 첫 시도 결과 그대로(분모에 포함)"
+}

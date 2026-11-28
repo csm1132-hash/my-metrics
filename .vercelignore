@@ -1,0 +1,8 @@
+tools/
+.claude/
+.mcp.json
+/csv/
+telco.db
+my_data.db
+data/*.csv
+다음달/

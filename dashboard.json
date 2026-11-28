@@ -1,0 +1,36 @@
+{
+  "headline": [
+    "fail_rate_first",
+    "fail_rate_final",
+    "retest_rate",
+    "retest_pass_rate",
+    "defect_qty_rate",
+    "maintenance_downtime",
+    "vibration_abnormal_equipment",
+    "pm_overdue_equipment",
+    "fail_ratio_pm_overdue_lots",
+    "fail_outlier_equipment"
+  ],
+  "trends": [
+    {
+      "id": "vibration_abnormal_equipment",
+      "form": "bar"
+    },
+    {
+      "id": "pm_overdue_equipment",
+      "form": "bar"
+    },
+    {
+      "id": "fail_ratio_pm_overdue_lots",
+      "form": "line"
+    },
+    {
+      "id": "fail_outlier_equipment",
+      "form": "bar"
+    },
+    {
+      "id": "maintenance_downtime",
+      "form": "bar"
+    }
+  ]
+}

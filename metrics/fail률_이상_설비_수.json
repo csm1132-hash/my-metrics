@@ -1,0 +1,51 @@
+{
+  "id": "fail_outlier_equipment",
+  "name": "fail률 이상 설비 수 (공정 평균 대비)",
+  "purpose": "월간 보고서에서 같은 공정 평균보다 통계적으로 뚜렷하게 fail률이 높은 설비가 몇 대인지 보고한다",
+  "kind": "base",
+  "unit": "대",
+  "dictionary_definition": "설비의 불량 기여 = 그 설비를 거친 로트의 fail률. 같은 공정(equip_type) 설비 15대끼리 비교한다 (데이터 사전 · 결정)",
+  "elements": {
+    "numerator": "최근 3개월(그 달 포함) 첫 시도 시험 건 기준 fail률이 같은 공정 평균보다 높고, 그 차이가 표준오차의 2.5배 이상(z ≥ 2.5)인 설비 수",
+    "denominator": "없음 — 설비 수로 보고한다",
+    "period": "그 달 말일까지 최근 3개월. 기준 날짜는 시험일(test_results.test_date)",
+    "filter": "같은 공정(process_runs.step)의 설비끼리만 비교한다",
+    "exclusion": "시험 기록이 없는 로트",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 한 달은 설비당 시험이 20 ~ 74건이라 흔들려서 대신 최근 3개월을 합쳐 표본을 늘렸다"
+    }
+  },
+  "sql": "WITH e AS (SELECT p.equip_id, p.step, COUNT(*) AS tests, COUNT(*) FILTER (WHERE t.result = 'fail') AS fails FROM process_runs p JOIN test_results t ON t.lot_id = p.lot_id WHERE t.attempt = 1 AND t.test_date BETWEEN DATE '{month_start}' - INTERVAL 2 MONTH AND DATE '{month_end}' GROUP BY p.equip_id, p.step), a AS (SELECT *, SUM(fails) OVER (PARTITION BY step) * 1.0 / SUM(tests) OVER (PARTITION BY step) AS av FROM e) SELECT COUNT(*) AS numerator FROM a WHERE (fails * 1.0 / tests - av) / SQRT(av * (1 - av) / tests) >= 2.5",
+  "sources": [
+    "process_runs.equip_id",
+    "process_runs.step",
+    "process_runs.lot_id",
+    "test_results.lot_id",
+    "test_results.result",
+    "test_results.attempt",
+    "test_results.test_date"
+  ],
+  "rejected": [
+    {
+      "name": "기준을 z ≥ 2.0 으로 낮춘 것",
+      "sql": "WITH e AS (SELECT p.equip_id, p.step, COUNT(*) AS tests, COUNT(*) FILTER (WHERE t.result = 'fail') AS fails FROM process_runs p JOIN test_results t ON t.lot_id = p.lot_id WHERE t.attempt = 1 AND t.test_date BETWEEN DATE '{month_start}' - INTERVAL 2 MONTH AND DATE '{month_end}' GROUP BY p.equip_id, p.step), a AS (SELECT *, SUM(fails) OVER (PARTITION BY step) * 1.0 / SUM(tests) OVER (PARTITION BY step) AS av FROM e) SELECT COUNT(*) AS numerator FROM a WHERE (fails * 1.0 / tests - av) / SQRT(av * (1 - av) / tests) >= 2.0",
+      "reason": "우연으로도 설비 60대 중 한두 대는 나와, 실제 문제가 없는 달에도 이상 설비가 뜬다"
+    },
+    {
+      "name": "최근 3개월이 아니라 그 달 한 달만 본 것",
+      "sql": "WITH e AS (SELECT p.equip_id, p.step, COUNT(*) AS tests, COUNT(*) FILTER (WHERE t.result = 'fail') AS fails FROM process_runs p JOIN test_results t ON t.lot_id = p.lot_id WHERE t.attempt = 1 AND t.test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' GROUP BY p.equip_id, p.step), a AS (SELECT *, SUM(fails) OVER (PARTITION BY step) * 1.0 / SUM(tests) OVER (PARTITION BY step) AS av FROM e) SELECT COUNT(*) AS numerator FROM a WHERE (fails * 1.0 / tests - av) / SQRT(av * (1 - av) / tests) >= 2.5",
+      "reason": "설비당 시험 20 ~ 74건이라 값이 크게 흔들려 한 달 값만으로는 이상 설비를 믿기 어렵다"
+    }
+  ],
+  "unanswerable": "이상 설비가 fail 의 원인인지는 알 수 없다 — 로트 하나가 공정 4단계를 모두 거치고 60대를 한꺼번에 검정하면 우연히 나오는 설비도 있다. 어느 설비인지는 detail_sql",
+  "detail_sql": "WITH e AS (SELECT p.equip_id, p.step, COUNT(*) AS tests, COUNT(*) FILTER (WHERE t.result = 'fail') AS fails FROM process_runs p JOIN test_results t ON t.lot_id = p.lot_id WHERE t.attempt = 1 AND t.test_date BETWEEN DATE '2025-10-01' AND DATE '2025-12-31' GROUP BY p.equip_id, p.step), a AS (SELECT *, SUM(fails) OVER (PARTITION BY step) * 1.0 / SUM(tests) OVER (PARTITION BY step) AS av FROM e) SELECT equip_id, step, tests, fails, ROUND(100.0 * fails / tests, 2) AS fail_pct, ROUND(100.0 * av, 2) AS step_avg_pct, ROUND((fails * 1.0 / tests - av) / SQRT(av * (1 - av) / tests), 2) AS z FROM a ORDER BY z DESC",
+  "open_decisions": [],
+  "decision": "정함: 최근 3개월 · 공정 평균 대비 z ≥ 2.5 인 설비 수 · 같은 공정끼리 비교 · 최소 표본 없음 (추천안 채택)",
+  "derived_from": {
+    "inputs": [
+      "fail_rate_first"
+    ],
+    "how": "fail률(첫 시도)를 설비별로 쪼개 같은 공정 평균과 비교한 뒤, 평균보다 통계적으로 뚜렷하게 높은(z ≥ 2.5) 설비 수를 센다"
+  }
+}

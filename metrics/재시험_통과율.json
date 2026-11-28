@@ -1,0 +1,38 @@
+{
+  "id": "retest_pass_rate",
+  "name": "재시험 통과율",
+  "purpose": "월간 보고서에서 재시험을 본 건 중 pass 난 비율을 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "dictionary_definition": "재시험 통과율 = 재시험(attempt = 2) 중 pass 비율",
+  "elements": {
+    "numerator": "재시험(attempt = 2) 행 중 result = 'pass' 인 행 수",
+    "denominator": "재시험(attempt = 2) 행 수 (행 단위)",
+    "period": "월 단위. 기준 날짜는 재시험일(그 행의 test_date)",
+    "filter": "없음(전체)",
+    "exclusion": "없음 — 기준 날짜(시험일)가 그 달인 시험 기록만 세므로, 아직 시험하지 않은 로트는 자연히 들어오지 않는다",
+    "min_sample": {
+      "value": 30,
+      "reason": "12월 분모가 24건이라 1건이 약 4%p 를 움직인다. 재시험이 30건 미만인 달도 값과 그래프는 그대로 보여 주되, «최소 표본 만족 못함»을 덧붙여 읽는 사람이 흔들림을 알게 한다",
+      "below": "show"
+    }
+  },
+  "sql": "SELECT COUNT(*) FILTER (WHERE result = 'pass') AS numerator, COUNT(*) AS denominator FROM test_results WHERE attempt = 2 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": [
+    "test_results.attempt",
+    "test_results.result",
+    "test_results.test_date",
+    "test_results.lot_id",
+    "test_results.test_item"
+  ],
+  "rejected": [
+    {
+      "name": "로트 단위로 센 것(재시험 받은 항목이 모두 통과한 로트)",
+      "sql": "SELECT COUNT(*) FILTER (WHERE nf = 0) AS numerator, COUNT(*) AS denominator FROM (SELECT lot_id, COUNT(*) FILTER (WHERE result = 'fail') AS nf FROM test_results WHERE attempt = 2 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' GROUP BY lot_id)",
+      "reason": "한 항목만 fail 이어도 로트 전체가 fail 로 잡혀 재시험 행 하나하나의 통과 비율과 다른 값이 된다 (12월 41.67% vs 43.48%)"
+    }
+  ],
+  "unanswerable": "재시험 대상이었지만 아직 재시험하지 않은 건의 결과",
+  "open_decisions": [],
+  "decision": "정함: 행 단위 · 기준 날짜=시험일(재시험 행의 test_date) · 최소 표본 30건 미만이어도 값은 표시하고 «최소 표본 만족 못함»만 덧붙임"
+}

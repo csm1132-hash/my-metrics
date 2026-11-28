@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERD 읽는 법</title>
+<style>
+  body { font-family: "Malgun Gothic", system-ui, sans-serif; max-width: 960px; margin: 24px auto 64px; padding: 0 16px; color: #1f2937; line-height: 1.7; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 18px; margin-top: 36px; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px; }
+  h3 { font-size: 15px; margin-top: 20px; }
+  .diagram { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; font-size: 14px; vertical-align: top; }
+  th { background: #f3f4f6; }
+  .box { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 8px 14px; margin: 12px 0; border-radius: 4px; }
+  .warn { border-left-color: #f59e0b; background: #fffbeb; }
+  code { background: #f3f4f6; padding: 1px 5px; border-radius: 3px; font-size: 13px; }
+  .sym { font-family: Consolas, monospace; font-size: 15px; white-space: nowrap; }
+  .small { font-size: 13px; color: #4b5563; }
+</style>
+</head>
+<body>
+<h1>ERD 읽는 법 — 반도체 생산·품질 데이터로 배우기</h1>
+<p>ERD(Entity Relationship Diagram)는 한마디로 <b>«표들이 서로 어떻게 이어져 있는지 그린 지도»</b>입니다. 지도를 보면 «이 질문에 답하려면 어느 표와 어느 표를 이어야 하지?»를 알 수 있습니다.</p>
+
+<h2>1. 먼저 그림 한 장</h2>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+    lots ||--|{ process_runs : "lot_id"
+    lots ||--o{ test_results : "lot_id"
+    equipment ||--|{ process_runs : "equip_id"
+    equipment ||--|{ equipment_daily : "equip_id"
+    equipment ||--|{ maintenance_logs : "equip_id"
+
+    equipment {
+        VARCHAR equip_id PK
+        VARCHAR equip_type "공정 이름"
+    }
+    lots {
+        VARCHAR lot_id PK
+        VARCHAR product
+        DATE start_date "투입일"
+        BIGINT qty_in "투입 수량"
+    }
+    process_runs {
+        VARCHAR run_id PK
+        VARCHAR lot_id FK
+        VARCHAR equip_id FK
+        VARCHAR step
+        DATE run_date
+    }
+    test_results {
+        VARCHAR test_id PK
+        VARCHAR lot_id FK
+        VARCHAR test_item
+        BIGINT attempt "1=첫 시험 2=재시험"
+        DATE test_date
+        VARCHAR result "pass/fail"
+        BIGINT defect_qty
+    }
+    equipment_daily {
+        VARCHAR equip_id PK, FK
+        DATE sensor_date PK
+        DOUBLE vibration
+        DOUBLE avg_temp
+        DOUBLE power_kwh
+    }
+    maintenance_logs {
+        VARCHAR log_id PK
+        VARCHAR equip_id FK
+        DATE log_date
+        VARCHAR log_type
+        DOUBLE downtime_h
+    }
+</pre>
+</div>
+
+<h2>2. 그림의 구성 요소 세 가지</h2>
+
+<h3>① 네모 상자 = 표(테이블)</h3>
+<p>상자 하나가 엑셀 시트 하나라고 생각하면 됩니다. 상자 이름이 표 이름(<code>lots</code> 등)이고, 안에 적힌 것이 <b>열(컬럼) 이름</b>입니다. 왼쪽은 데이터 형식(VARCHAR=글자, DATE=날짜, BIGINT=정수, DOUBLE=소수)입니다.</p>
+
+<h3>② PK · FK = 표의 «주민번호»와 «남의 주민번호를 적어 둔 칸»</h3>
+<table>
+  <tr><th>표시</th><th>뜻</th><th>비유</th><th>예</th></tr>
+  <tr><td><b>PK</b> (기본키)</td><td>그 표에서 <b>행 하나를 딱 가리키는 번호</b>. 같은 값이 두 번 나오지 않습니다.</td><td>사람의 주민등록번호</td><td><code>lots.lot_id</code> — 로트 번호가 같은 로트는 없습니다</td></tr>
+  <tr><td><b>FK</b> (외래키)</td><td><b>다른 표의 PK 값을 가져다 적어 둔 칸</b>. 이 칸으로 표끼리 이어집니다.</td><td>방명록에 적은 «방문한 사람의 주민번호»</td><td><code>process_runs.lot_id</code> — «이 공정 이력은 어느 로트 것인지»</td></tr>
+</table>
+<p class="small">equipment_daily 는 PK 가 둘(<code>equip_id</code> + <code>sensor_date</code>)입니다. «설비 번호와 날짜가 같이 있어야 행 하나가 정해진다»는 뜻입니다. 설비 1대는 매일 한 줄씩 있으니까요.</p>
+
+<h3>③ 선 = «이 값으로 이어진다»</h3>
+<p>선 위에 적힌 이름(<code>lot_id</code>)이 <b>두 표를 이어 주는 열</b>입니다. 선 양끝의 모양은 «몇 개가 이어지는가»를 말합니다. 새 발처럼 갈라진 쪽이 «여러 개» 쪽입니다.</p>
+<table>
+  <tr><th>모양</th><th>읽는 법</th></tr>
+  <tr><td class="sym">||</td><td>반드시 <b>딱 하나</b></td></tr>
+  <tr><td class="sym">|{</td><td><b>하나 이상</b> (최소 1개, 여러 개 가능)</td></tr>
+  <tr><td class="sym">o{</td><td><b>0개 이상</b> (없을 수도 있고, 여러 개일 수도 있음)</td></tr>
+</table>
+
+<h2>3. 선 하나를 문장으로 읽어 보기</h2>
+<p>읽는 순서: <b>왼쪽 표의 «한 행»에서 시작해서 → 오른쪽 표에 몇 행이 걸리는지</b>를 봅니다.</p>
+<div class="box">
+  <code>lots ||--|{ process_runs</code><br>
+  → «<b>로트 1개</b>에는 공정 이력이 <b>1건 이상</b> 있다. 거꾸로, 공정 이력 1건은 <b>반드시 로트 1개</b>에 속한다.»<br>
+  (실제로는 한 로트가 증착 → 식각 → 본딩 → 패키징, 4건의 이력을 가집니다.)
+</div>
+<div class="box">
+  <code>lots ||--o{ test_results</code><br>
+  → «로트 1개에는 시험 결과가 <b>0건 이상</b> 있다.» 0건도 가능한 이유: 투입일이 12-29 ~ 12-31 인 로트 16개는 아직 시험을 하지 않았기 때문입니다. 위의 <code>|{</code> 대신 <code>o{</code> 가 쓰인 이유입니다.
+</div>
+<div class="box">
+  <code>equipment ||--|{ equipment_daily</code><br>
+  → «설비 1대에는 날마다 센서 기록이 쌓인다.» 설비 1대당 370일치(행 370개)가 있습니다.
+</div>
+
+<h2>4. 실제 데이터로 따라가 보기 — 로트 <code>LOT000001</code> 의 여정</h2>
+<p>ERD 의 선은 «이 순서로 따라가면 답이 나온다»는 길 안내입니다. 로트 하나를 실제로 따라가 봅니다.</p>
+
+<h3>① lots — 로트 자체 (한 행)</h3>
+<table>
+  <tr><th>lot_id (PK)</th><th>product</th><th>start_date</th><th>qty_in</th></tr>
+  <tr><td>LOT000001</td><td>M-400</td><td>2024-07-01</td><td>1200</td></tr>
+</table>
+
+<h3>② process_runs — 이 로트가 거친 공정 4건 (<code>lot_id</code> 로 이어짐)</h3>
+<table>
+  <tr><th>run_id (PK)</th><th>lot_id (FK)</th><th>step</th><th>equip_id (FK)</th><th>run_date</th></tr>
+  <tr><td>RUN000001</td><td>LOT000001</td><td>증착</td><td>EQ06</td><td>2024-07-01</td></tr>
+  <tr><td>RUN000009</td><td>LOT000001</td><td>식각</td><td>EQ23</td><td>2024-07-02</td></tr>
+  <tr><td>RUN000025</td><td>LOT000001</td><td>본딩</td><td>EQ44</td><td>2024-07-03</td></tr>
+  <tr><td>RUN000053</td><td>LOT000001</td><td>패키징</td><td>EQ60</td><td>2024-07-04</td></tr>
+</table>
+<p class="small">여기서 <code>equip_id</code> 는 FK 입니다. «증착은 EQ06 설비에서 했다»는 뜻이고, 이 번호를 <code>equipment</code> 표에서 찾으면 그 설비의 정보가 나옵니다.</p>
+
+<h3>③ equipment — 그 설비들이 어떤 설비인지 (<code>equip_id</code> 로 이어짐)</h3>
+<p>EQ06 은 증착 설비(라인 L2, B사)입니다. 같은 <code>equip_id</code> 로 <code>equipment_daily</code> 의 센서값(2024-07-01: 진동 2.02, 온도 74.3℃)과 <code>maintenance_logs</code> 의 정비 이력(2024-08-16 정기PM, 6.1시간)도 찾아볼 수 있습니다.</p>
+
+<h3>④ test_results — 이 로트의 시험 결과 5건 (<code>lot_id</code> 로 이어짐)</h3>
+<table>
+  <tr><th>test_id (PK)</th><th>lot_id (FK)</th><th>test_item</th><th>attempt</th><th>test_date</th><th>result</th><th>defect_qty</th></tr>
+  <tr><td>TST000001</td><td>LOT000001</td><td>외관</td><td>1</td><td>2024-07-06</td><td><b>fail</b></td><td>43</td></tr>
+  <tr><td>TST000002</td><td>LOT000001</td><td>치수</td><td>1</td><td>2024-07-06</td><td>pass</td><td>0</td></tr>
+  <tr><td>TST000017</td><td>LOT000001</td><td>X-ray</td><td>1</td><td>2024-07-07</td><td>pass</td><td>0</td></tr>
+  <tr><td>TST000018</td><td>LOT000001</td><td>전기특성</td><td>1</td><td>2024-07-07</td><td>pass</td><td>0</td></tr>
+  <tr><td>TST000049</td><td>LOT000001</td><td>외관</td><td>2</td><td>2024-07-08</td><td>pass</td><td>0</td></tr>
+</table>
+<p class="small">외관이 처음에 fail 이라 이틀 뒤 «재시험(attempt=2)» 행이 하나 더 생겼습니다. 이래서 시험 행 수가 4개가 아니라 5개입니다.</p>
+
+<div class="box">
+  정리하면 <b>lots 가 허브(중심)</b>입니다. 로트 번호 하나로 «어떤 공정을 어떤 설비로 거쳤는지»와 «시험은 어땠는지»를 모두 찾을 수 있습니다. 그리고 <b>equipment 는 또 하나의 허브</b>로, 설비 번호 하나로 «이 설비로 처리한 공정 이력 · 센서 값 · 정비 이력»을 찾습니다.
+</div>
+
+<h2>5. ERD 로 «이 질문은 어떻게 답하지?» 풀어 보기</h2>
+<table>
+  <tr><th>질문</th><th>ERD 에서 따라갈 길</th></tr>
+  <tr><td>제품별 fail률이 얼마야?</td><td><code>lots</code>(제품) → <code>test_results</code>(결과). lot_id 선 하나.</td></tr>
+  <tr><td>증착 설비 중 fail이 많은 설비는?</td><td><code>equipment</code> → <code>process_runs</code>(설비 번호) → <code>lots</code> → <code>test_results</code>. 선 세 개를 지남.</td></tr>
+  <tr><td>진동이 높은 설비에서 fail이 더 나와?</td><td><code>equipment_daily</code>(진동) → <code>equipment</code> → <code>process_runs</code> → <code>lots</code> → <code>test_results</code>. 가장 긴 길.</td></tr>
+  <tr><td>긴급수리가 잦은 설비는?</td><td><code>equipment</code> → <code>maintenance_logs</code>. 선 하나.</td></tr>
+</table>
+<p class="small">«선을 몇 개 지나가나»가 곧 «조인을 몇 번 해야 하나»입니다.</p>
+
+<h2>6. 꼭 알아야 할 함정: 선을 따라가면 행이 늘어난다</h2>
+<div class="box warn">
+  <b>«하나 대 여러 개(1:N)» 선을 지나면 행이 복제됩니다.</b><br>
+  로트 1개(1행)를 <code>process_runs</code> 와 이으면 4행이 되고, 거기에 <code>test_results</code> 까지 이으면 공정 4행 × 시험 5행 = 20행이 됩니다. 이 상태로 «시험 건수»를 세면 실제의 4배가 나옵니다.<br>
+  이 데이터 전체로 보면 로트·공정·시험을 한꺼번에 이으면 <b>47,360행</b>이 되는데, 원래 시험은 11,840행뿐입니다.
+</div>
+<p><b>대처법:</b> 이으려는 표 중 한쪽을 먼저 로트 단위로 합쳐서(집계해서) «로트당 1행»으로 만든 뒤에 이으세요. ERD 를 보고 «지금 어느 쪽이 여러 개 쪽(새 발 쪽)이지?»를 먼저 확인하는 것이 이 함정을 피하는 가장 쉬운 방법입니다.</p>
+
+<div class="box warn">
+  <b>같은 이름이라고 이어지는 것은 아닙니다.</b> <code>lots.qty_in</code> 과 <code>process_runs.qty_in</code> 은 이름이 같지만 «투입 수량»이라는 같은 값일 뿐 이어 주는 키가 아닙니다. 그래서 이 ERD 에는 선이 없습니다. 선은 데이터를 조회해서 값이 실제로 이어지는 것만 그었습니다.
+</div>
+
+<h2>7. 한 줄 요약</h2>
+<ul>
+  <li><b>상자</b> = 표, <b>PK</b> = 행의 고유번호, <b>FK</b> = 다른 표 번호를 적어 둔 칸, <b>선</b> = 이어 주는 열.</li>
+  <li>선 끝 모양으로 «하나 / 하나 이상 / 0개 이상»을 읽는다.</li>
+  <li>질문을 받으면 «필요한 컬럼이 어느 상자에 있나 → 상자 사이에 선이 어떻게 이어지나»를 보고 길을 정한다.</li>
+  <li>새 발(여러 개) 쪽으로 이으면 행이 늘어나니, 집계를 먼저 한다.</li>
+</ul>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>

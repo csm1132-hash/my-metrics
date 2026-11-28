@@ -1,0 +1,41 @@
+{
+  "id": "maintenance_downtime",
+  "name": "정비 · 가동 중단",
+  "purpose": "월간 보고서에서 그 달에 설비가 정비로 얼마나 멈췄는지 보고한다 (사전의 «설비 상태» 보고용 제안 지표)",
+  "kind": "base",
+  "unit": "시간",
+  "dictionary_definition": "(데이터 사전에 지표 정의 없음 — 제안 지표) 정비 이력: log_type = 정기PM · 긴급수리, 가동 중단 시간 downtime_h",
+  "elements": {
+    "numerator": "그 달 정비 이력(정기PM + 긴급수리)의 downtime_h 합",
+    "denominator": "없음 — 시간 합계로 보고한다",
+    "period": "월 단위. 기준 날짜는 정비일(maintenance_logs.log_date)",
+    "filter": "없음(정기PM 과 긴급수리를 합친 전체)",
+    "exclusion": "설치일 이전의 정비 이력 (log_date < equipment.install_date, 전체 기간 6건)",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 합계로 보고하는 지표라 분모가 없다"
+    }
+  },
+  "sql": "SELECT SUM(m.downtime_h) AS numerator FROM maintenance_logs m JOIN equipment e ON e.equip_id = m.equip_id WHERE m.log_date >= e.install_date AND m.log_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": [
+    "maintenance_logs.downtime_h",
+    "maintenance_logs.log_type",
+    "maintenance_logs.log_date",
+    "maintenance_logs.equip_id"
+  ],
+  "rejected": [
+    {
+      "name": "긴급수리만 센 것",
+      "sql": "SELECT SUM(m.downtime_h) AS numerator FROM maintenance_logs m JOIN equipment e ON e.equip_id = m.equip_id WHERE m.log_type = '긴급수리' AND m.log_date >= e.install_date AND m.log_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "정기PM 으로 멈춘 시간이 빠져 설비가 실제로 멈춘 총시간이 아니다 (12월은 긴급수리 0건)"
+    },
+    {
+      "name": "설치일 이전 정비 이력을 빼지 않고 센 것",
+      "sql": "SELECT SUM(downtime_h) AS numerator FROM maintenance_logs WHERE log_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "아직 설치되지 않은 설비의 정비 시간이 들어가 실제 가동 설비의 중단 시간이 부풀 수 있다"
+    }
+  ],
+  "unanswerable": "정비를 하지 않아서 생긴 손실(생산량 감소 등)",
+  "open_decisions": [],
+  "decision": "정함: 시간 합 · 정기PM 과 긴급수리 합침 · 설치일 이전 6건 제외 · 최소 표본 없음"
+}

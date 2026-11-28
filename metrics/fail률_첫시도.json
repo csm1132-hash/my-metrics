@@ -1,0 +1,37 @@
+{
+  "id": "fail_rate_first",
+  "name": "fail률 (첫 시도)",
+  "purpose": "월간 보고서에서 그 달에 시험한 건 중 fail 난 비율을 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "dictionary_definition": "fail률 = result = 'fail'인 시험 건수 ÷ 시험 건수. 보통 첫 시도(attempt = 1) 기준으로 본다",
+  "elements": {
+    "numerator": "첫 시도(attempt = 1) 시험 건 중 result = 'fail' 인 시험 건수",
+    "denominator": "첫 시도(attempt = 1) 시험 건수 (시험 건 단위)",
+    "period": "월 단위. 기준 날짜는 시험일(test_results.test_date)",
+    "filter": "없음(전체)",
+    "exclusion": "없음 — 기준 날짜(시험일)가 그 달인 시험 기록만 세므로, 아직 시험하지 않은 로트는 자연히 들어오지 않는다",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 분모가 작아도 값을 그대로 표시한다"
+    }
+  },
+  "sql": "SELECT COUNT(*) FILTER (WHERE result = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results WHERE attempt = 1 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": [
+    "test_results.result",
+    "test_results.attempt",
+    "test_results.test_date",
+    "test_results.lot_id",
+    "lots.start_date"
+  ],
+  "rejected": [
+    {
+      "name": "재시험까지 전체 시도를 센 것",
+      "sql": "SELECT COUNT(*) FILTER (WHERE result = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results WHERE test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "첫 시도 fail 건이 재시험 행으로 한 번 더 세어지고 재시험 fail 이 더해져 12월이 4.26% 에서 6.11% 로 부푼다"
+    }
+  ],
+  "unanswerable": "재시험으로 구제됐는지(최종 판정)는 이 지표로 알 수 없다 — fail률(최종 판정)을 본다",
+  "open_decisions": [],
+  "decision": "정함: 첫 시도 · 시험 건 단위 · 기준 날짜=시험일"
+}

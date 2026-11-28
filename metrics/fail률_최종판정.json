@@ -1,0 +1,43 @@
+{
+  "id": "fail_rate_final",
+  "name": "fail률 (최종 판정)",
+  "purpose": "월간 보고서에서 재시험까지 본 뒤 결국 fail 로 남은 시험 건의 비율을 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "dictionary_definition": "fail률 = result = 'fail'인 시험 건수 ÷ 시험 건수. 보통 첫 시도(attempt = 1) 기준으로 본다",
+  "elements": {
+    "numerator": "첫 시도 시험 건 중 최종 판정이 fail 인 건수 (같은 로트·같은 항목에 재시험이 있으면 재시험 결과, 없으면 첫 시도 결과)",
+    "denominator": "첫 시도(attempt = 1) 시험 건수 (시험 건 단위)",
+    "period": "월 단위. 기준 날짜는 시험일(test_results.test_date)",
+    "filter": "없음(전체)",
+    "exclusion": "없음 — 재시험이 아직 안 돌아온 첫 fail 건(월말 이후 재시험 예정 포함)도 빼지 않고, 재시험 행이 없으면 첫 시도 결과(fail)를 최종 판정으로 센다",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 분모가 작아도 값을 그대로 표시한다"
+    }
+  },
+  "sql": "SELECT COUNT(*) FILTER (WHERE COALESCE(r.result, f.result) = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results f LEFT JOIN test_results r ON r.lot_id = f.lot_id AND r.test_item = f.test_item AND r.attempt = 2 WHERE f.attempt = 1 AND f.test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": [
+    "test_results.result",
+    "test_results.attempt",
+    "test_results.test_date",
+    "test_results.lot_id",
+    "lots.start_date"
+  ],
+  "rejected": [
+    {
+      "name": "재시험을 구제로 보지 않고 첫 시도 결과만 쓴 것",
+      "sql": "SELECT COUNT(*) FILTER (WHERE result = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results WHERE attempt = 1 AND test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "재시험에서 pass 한 건도 fail 로 남아 «결국 남은 불량»이 아니라 «처음 걸린 불량»을 센다 (12월 4.26% vs 2.79%) — 이쪽은 fail률(첫 시도)로 따로 본다"
+    }
+  ],
+  "unanswerable": "재시험이 월말 이후에 일어나는 건의 최종 결과 (데이터는 2025-12-31 까지)",
+  "open_decisions": [],
+  "decision": "정함: 최종 판정 · 시험 건 단위 · 기준 날짜=시험일 · 재시험 예정 건은 첫 시도 결과 그대로",
+  "derived_from": {
+    "inputs": [
+      "fail_rate_first"
+    ],
+    "how": "fail률(첫 시도)와 같은 첫 시도 시험 건을 분모로 쓰되, 같은 로트·같은 항목의 재시험 결과가 있으면 첫 시도 대신 그 결과로 fail 을 센다 (첫 시도 fail 중 재시험에서 pass 한 건이 빠진다)"
+  }
+}

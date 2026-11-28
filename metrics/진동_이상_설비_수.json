@@ -1,0 +1,42 @@
+{
+  "id": "vibration_abnormal_equipment",
+  "name": "진동 이상 설비 수",
+  "purpose": "월간 보고서에서 그 달 평균 진동이 평소 범위를 벗어난 설비가 몇 대인지 보고해 정비가 필요한 설비를 바로 찾게 한다",
+  "kind": "base",
+  "unit": "대",
+  "dictionary_definition": "진동 vibration(mm/s). 평소 약 2.1. PM 을 건너뛴 설비의 진동은 서서히 올라간다 (데이터 사전)",
+  "elements": {
+    "numerator": "그 달 평균 진동(설비별 일 진동의 월평균)이 2.6 mm/s 이상인 설비 수. 2.6 은 정상(마지막 PM 후 90일 이내) 진동 평균 2.10 + 3σ(0.158) 을 올린 값이다",
+    "denominator": "없음 — 설비 수로 보고한다",
+    "period": "월 단위. 기준 날짜는 sensor_date",
+    "filter": "없음(전체 60대)",
+    "exclusion": "설치일 이전 센서 행 (sensor_date < equipment.install_date)",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 대 수로 보고하는 지표라 분모가 없다"
+    }
+  },
+  "sql": "SELECT COUNT(*) AS numerator FROM (SELECT d.equip_id FROM equipment_daily d JOIN equipment e ON e.equip_id = d.equip_id WHERE d.sensor_date >= e.install_date AND d.sensor_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' GROUP BY d.equip_id HAVING AVG(d.vibration) >= 2.6)",
+  "sources": [
+    "equipment_daily.vibration",
+    "equipment_daily.sensor_date",
+    "equipment_daily.equip_id",
+    "equipment.install_date"
+  ],
+  "rejected": [
+    {
+      "name": "하루라도 2.6 이상이면 센 것 (일 단위 판정)",
+      "sql": "SELECT COUNT(DISTINCT d.equip_id) AS numerator FROM equipment_daily d JOIN equipment e ON e.equip_id = d.equip_id WHERE d.sensor_date >= e.install_date AND d.vibration >= 2.6 AND d.sensor_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "정상 설비도 하루 값은 2.6 을 한 번쯤 넘는다(정상 달에도 설비가 수 대씩 잡힘). 월평균으로 봐야 문제 구간만 남는다"
+    },
+    {
+      "name": "월평균 기준을 3.0 으로 올린 것",
+      "sql": "SELECT COUNT(*) AS numerator FROM (SELECT d.equip_id FROM equipment_daily d JOIN equipment e ON e.equip_id = d.equip_id WHERE d.sensor_date >= e.install_date AND d.sensor_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' GROUP BY d.equip_id HAVING AVG(d.vibration) >= 3.0)",
+      "reason": "진동이 오르는 초기(약 2.6 ~ 3.0)를 놓쳐 정비가 늦어진다"
+    }
+  ],
+  "unanswerable": "진동이 오른 원인과 어느 설비인지는 이 숫자로는 알 수 없다(설비 목록은 detail_sql). fail 과의 관계는 설비 불량 지표(PM 초과 경유 fail률 비)에서 본다",
+  "detail_sql": "SELECT d.equip_id, ROUND(AVG(d.vibration), 2) AS avg_vibration FROM equipment_daily d JOIN equipment e ON e.equip_id = d.equip_id WHERE d.sensor_date >= e.install_date AND d.sensor_date BETWEEN DATE '2025-12-01' AND DATE '2025-12-31' GROUP BY d.equip_id HAVING AVG(d.vibration) >= 2.6 ORDER BY 2 DESC",
+  "open_decisions": [],
+  "decision": "정함: 설비 월평균 진동 ≥ 2.6 인 설비 수 · 설치일 이전 제외 · 최소 표본 없음 (추천안 채택)"
+}

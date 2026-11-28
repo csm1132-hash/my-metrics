@@ -1,0 +1,43 @@
+{
+  "id": "pm_overdue_equipment",
+  "name": "PM 초과 설비 수",
+  "purpose": "월간 보고서에서 월말 기준 정기 PM 주기(약 90일)를 넘긴 설비가 몇 대인지 보고해, 진동이 오르기 전에 PM 이 필요한 설비를 알린다",
+  "kind": "base",
+  "unit": "대",
+  "dictionary_definition": "정기 PM(예방 정비)은 설비마다 약 90일 주기이고, PM 을 건너뛴 설비의 진동은 서서히 올라간다 (데이터 사전)",
+  "elements": {
+    "numerator": "월말 기준 마지막 정기PM(log_type = '정기PM') 이후 90일을 넘긴 설비 수",
+    "denominator": "없음 — 설비 수로 보고한다",
+    "period": "월말 시점 기준(그 달 말일까지의 정비 이력 사용)",
+    "filter": "없음(전체, 월말까지 설치된 설비)",
+    "exclusion": "월말까지 정기PM 이력이 없는 설비(경과일을 알 수 없음. 2025년에는 해당 없음). 긴급수리는 PM 으로 보지 않는다",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 대 수로 보고하는 지표라 분모가 없다"
+    }
+  },
+  "sql": "SELECT COUNT(*) AS numerator FROM equipment e WHERE e.install_date <= DATE '{month_end}' AND DATE_DIFF('day', (SELECT MAX(m.log_date) FROM maintenance_logs m WHERE m.equip_id = e.equip_id AND m.log_type = '정기PM' AND m.log_date <= DATE '{month_end}'), DATE '{month_end}') > 90",
+  "sources": [
+    "maintenance_logs.log_date",
+    "maintenance_logs.log_type",
+    "maintenance_logs.equip_id",
+    "equipment.equip_id",
+    "equipment.install_date"
+  ],
+  "rejected": [
+    {
+      "name": "기준을 120일로 늘린 것",
+      "sql": "SELECT COUNT(*) AS numerator FROM equipment e WHERE e.install_date <= DATE '{month_end}' AND DATE_DIFF('day', (SELECT MAX(m.log_date) FROM maintenance_logs m WHERE m.equip_id = e.equip_id AND m.log_type = '정기PM' AND m.log_date <= DATE '{month_end}'), DATE '{month_end}') > 120",
+      "reason": "주기(약 90일)를 한참 넘기고서야 잡혀 진동이 오르기 시작한 뒤에 알게 된다"
+    },
+    {
+      "name": "긴급수리까지 PM 으로 보고 마지막 정비 기준으로 센 것",
+      "sql": "SELECT COUNT(*) AS numerator FROM equipment e WHERE e.install_date <= DATE '{month_end}' AND DATE_DIFF('day', (SELECT MAX(m.log_date) FROM maintenance_logs m WHERE m.equip_id = e.equip_id AND m.log_date <= DATE '{month_end}'), DATE '{month_end}') > 90",
+      "reason": "긴급수리는 예방 정비가 아니라 PM 주기를 리셋하지 않는다. 이렇게 세면 PM 이 필요한 설비가 빠진다"
+    }
+  ],
+  "unanswerable": "PM 이 늦어진 이유(일정, 부품 등)와 어느 설비인지는 이 숫자로 알 수 없다(설비 목록은 detail_sql)",
+  "detail_sql": "SELECT e.equip_id, MAX(m.log_date) AS last_pm, DATE_DIFF('day', MAX(m.log_date), DATE '2025-12-31') AS days_since_pm FROM equipment e JOIN maintenance_logs m ON m.equip_id = e.equip_id WHERE m.log_type = '정기PM' AND m.log_date <= DATE '2025-12-31' GROUP BY e.equip_id HAVING DATE_DIFF('day', MAX(m.log_date), DATE '2025-12-31') > 90 ORDER BY 3 DESC",
+  "open_decisions": [],
+  "decision": "정함: 월말 기준 마지막 정기PM 후 90일 초과 설비 수 · 최소 표본 없음 (추천안 채택)"
+}

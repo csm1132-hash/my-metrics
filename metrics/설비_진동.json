@@ -1,0 +1,36 @@
+{
+  "id": "vibration_over_days",
+  "name": "설비 진동 (기준값 3 초과 일수)",
+  "purpose": "월간 보고서에서 설비 진동이 평소(약 2.1mm/s)에서 벗어나는지 보고한다 (사전의 «설비 상태» 보고용 제안 지표)",
+  "kind": "base",
+  "unit": "일",
+  "dictionary_definition": "(데이터 사전에 지표 정의 없음 — 제안 지표) 진동 vibration(mm/s). 평소 약 2.1. PM 을 건너뛴 설비의 진동은 서서히 올라간다",
+  "elements": {
+    "numerator": "그 달 진동이 3 mm/s 이상인 설비·일 수 (설치일 이전 행 제외)",
+    "denominator": "없음 — 일수로 보고한다",
+    "period": "월 단위. 기준 날짜는 sensor_date",
+    "filter": "없음(전체 설비)",
+    "exclusion": "설치일 이전 센서 행 (sensor_date < equipment.install_date)",
+    "min_sample": {
+      "value": null,
+      "reason": "최소 표본을 두지 않는다 — 일수로 보고하는 지표라 분모가 없다"
+    }
+  },
+  "sql": "SELECT COUNT(*) AS numerator FROM equipment_daily d JOIN equipment e ON e.equip_id = d.equip_id WHERE d.vibration >= 3 AND d.sensor_date >= e.install_date AND d.sensor_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": [
+    "equipment_daily.vibration",
+    "equipment_daily.sensor_date",
+    "equipment_daily.equip_id",
+    "equipment.install_date"
+  ],
+  "rejected": [
+    {
+      "name": "설치일 이전 행을 빼지 않고 센 것",
+      "sql": "SELECT COUNT(*) AS numerator FROM equipment_daily d WHERE d.vibration >= 3 AND d.sensor_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "아직 설치되지 않은 설비의 센서 값까지 들어가 실제 가동 설비의 진동이 아니다"
+    }
+  ],
+  "unanswerable": "진동이 오른 원인(PM 누락, 부품 마모 등)",
+  "open_decisions": [],
+  "decision": "정함: 기준값 3 이상 · 일수 · 설치일 이전 제외"
+}
